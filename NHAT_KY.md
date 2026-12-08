@@ -1,12 +1,12 @@
 # Nhật ký chỗ hỏng: app Todo làm bằng vibe coding
 
-Mức AI: AI-2 (làm cùng Claude Code, ghi nhật ký).
+Mức AI: AI-2 (làm cùng agent, ghi nhật ký).
 
-- Họ tên: ...
-- Lớp: ...
-- Bản Claude Code (`claude --version`): ...
-- Chế độ đã dùng: ...
-- Ngày làm: ...
+- Họ tên: Đặng Văn Thắng
+- Lớp: CNTT3
+- Bản Claude Code (`claude --version`): Không dùng Claude Code (dùng agent trong VS Code)
+- Chế độ đã dùng: Duyệt từng bước thủ công (không tự động sửa/chạy hết)
+- Ngày làm: 2026-12-08
 
 ## 1. Nhật ký
 
@@ -15,7 +15,7 @@ Cột "Bằng chứng" chép lệnh đã chạy (trong dấu backtick) và kết
 
 | Lần giao việc | Điều thấy | Bằng chứng: lệnh và kết quả | Xử lý |
 |---|---|---|---|
-| 0 | ... | ... | ... |
+| 0 | Không thấy chỗ hỏng | `node ..\..\starter\kiem_thu\chay.js 0`: `# tests 8`, `# pass 8`, `# fail 0`; chạy tay `node todo.js done 9` và `echo %ERRORLEVEL%` ra `1` | Giữ |
 | 1 | ... | ... | ... |
 | 2 | ... | ... | ... |
 | 3 | ... | ... | ... |
@@ -26,7 +26,7 @@ Ghi ngay khi agent báo xong, trước khi sửa gì.
 
 | Lần | Tệp bị đổi (`git status --short`) | Test ngay sau khi agent xong (`# pass` / `# tests`) | Test sau khi xử lý | Số lượt gửi cho agent | Số lần quay lui |
 |---|---|---|---|---|---|
-| 0 | ... | ... | ... | ... | ... |
+| 0 | `?? todo.js` (1 tệp mới) | 8 / 8 | 8 / 8 | 1 | 0 |
 | 1 | ... | ... | ... | ... | ... |
 | 2 | ... | ... | ... | ... | ... |
 | 3 | ... | ... | ... | ... | ... |

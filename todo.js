@@ -1,0 +1,143 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
+const dataPath = path.join(__dirname, 'todos.json');
+
+function readTodos() {
+  let contents;
+
+  try {
+    contents = fs.readFileSync(dataPath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return [];
+    }
+
+    throw new Error(`Không đọc được dữ liệu: ${error.message}`);
+  }
+
+  let todos;
+  try {
+    todos = JSON.parse(contents);
+  } catch {
+    throw new Error('Dữ liệu todos.json không hợp lệ.');
+  }
+
+  if (!Array.isArray(todos)) {
+    throw new Error('Dữ liệu todos.json không hợp lệ.');
+  }
+
+  const ids = new Set();
+  for (const todo of todos) {
+    if (
+      todo === null ||
+      typeof todo !== 'object' ||
+      !Number.isSafeInteger(todo.id) ||
+      todo.id < 1 ||
+      ids.has(todo.id) ||
+      typeof todo.title !== 'string' ||
+      todo.title.trim().length === 0 ||
+      typeof todo.done !== 'boolean'
+    ) {
+      throw new Error('Dữ liệu todos.json không hợp lệ.');
+    }
+
+    ids.add(todo.id);
+  }
+
+  return todos;
+}
+
+function writeTodos(todos) {
+  const temporaryPath = `${dataPath}.${process.pid}.tmp`;
+
+  try {
+    fs.writeFileSync(temporaryPath, `${JSON.stringify(todos, null, 2)}\n`, 'utf8');
+    fs.renameSync(temporaryPath, dataPath);
+  } catch (error) {
+    try {
+      fs.unlinkSync(temporaryPath);
+    } catch (cleanupError) {
+      if (cleanupError.code !== 'ENOENT') {
+        throw new Error(`Không ghi được dữ liệu và không xóa được tệp tạm: ${cleanupError.message}`);
+      }
+    }
+
+    throw new Error(`Không ghi được dữ liệu: ${error.message}`);
+  }
+}
+
+function fail(message) {
+  console.error(message);
+  process.exitCode = 1;
+}
+
+function run(args) {
+  const [command, ...parameters] = args;
+
+  if (command === 'add') {
+    if (parameters.length !== 1 || parameters[0].trim().length === 0) {
+      throw new Error('Cách dùng: node todo.js add "<tên việc không rỗng>"');
+    }
+
+    const todos = readTodos();
+    const id = todos.reduce((largest, todo) => Math.max(largest, todo.id), 0) + 1;
+    if (!Number.isSafeInteger(id)) {
+      throw new Error('Không thể cấp số mới cho việc.');
+    }
+
+    const title = parameters[0];
+    todos.push({ id, title, done: false });
+    writeTodos(todos);
+    console.log(`Đã thêm #${id}: ${title}`);
+    return;
+  }
+
+  if (command === 'list') {
+    if (parameters.length !== 0) {
+      throw new Error('Cách dùng: node todo.js list');
+    }
+
+    const todos = readTodos();
+    if (todos.length === 0) {
+      console.log('Chưa có việc nào.');
+      return;
+    }
+
+    todos.sort((first, second) => first.id - second.id);
+    for (const todo of todos) {
+      console.log(`#${todo.id} [${todo.done ? 'x' : ' '}] ${todo.title}`);
+    }
+    return;
+  }
+
+  if (command === 'done') {
+    if (parameters.length !== 1 || !/^[1-9]\d*$/.test(parameters[0])) {
+      throw new Error('Cách dùng: node todo.js done <số việc>');
+    }
+
+    const id = Number(parameters[0]);
+    if (!Number.isSafeInteger(id)) {
+      throw new Error('Số việc không hợp lệ.');
+    }
+
+    const todos = readTodos();
+    const todo = todos.find((item) => item.id === id);
+    if (!todo) {
+      throw new Error(`Không tìm thấy việc #${id}.`);
+    }
+
+    todo.done = true;
+    writeTodos(todos);
+    console.log(`Đã xong #${id}: ${todo.title}`);
+    return;
+  }
+
+  throw new Error('Lệnh không hợp lệ. Dùng: add, list, done.');
+}
+
+try {
+  run(process.argv.slice(2));
+} catch (error) {
+  fail(error.message);
+}
