@@ -133,7 +133,33 @@ function run(args) {
     return;
   }
 
-  throw new Error('Lệnh không hợp lệ. Dùng: add, list, done.');
+  if (command === 'rename') {
+    if (
+      parameters.length !== 2 ||
+      !/^[1-9]\d*$/.test(parameters[0]) ||
+      parameters[1].trim().length === 0
+    ) {
+      throw new Error('Cách dùng: node todo.js rename <số việc> "<tên mới không rỗng>"');
+    }
+
+    const id = Number(parameters[0]);
+    if (!Number.isSafeInteger(id)) {
+      throw new Error('Số việc không hợp lệ.');
+    }
+
+    const todos = readTodos();
+    const todo = todos.find((item) => item.id === id);
+    if (!todo) {
+      throw new Error(`Không tìm thấy việc #${id}.`);
+    }
+
+    todo.title = parameters[1];
+    writeTodos(todos);
+    console.log(`Đã đổi tên #${id}: ${todo.title}`);
+    return;
+  }
+
+  throw new Error('Lệnh không hợp lệ. Dùng: add, list, done, rename.');
 }
 
 try {
