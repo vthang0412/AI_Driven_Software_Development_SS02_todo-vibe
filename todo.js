@@ -19,24 +19,38 @@ function readTodos() {
     contents = fs.readFileSync(dataPath, 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') {
-      return [];
+      return { todos: [], lastId: 0 };
     }
 
     throw new Error(`Không đọc được dữ liệu: ${error.message}`);
   }
 
   let todos;
+  let lastId;
+  let hasStoredLastId = false;
   try {
-    todos = JSON.parse(contents);
+    const data = JSON.parse(contents);
+    if (Array.isArray(data)) {
+      todos = data;
+    } else if (
+      data !== null &&
+      typeof data === 'object' &&
+      Array.isArray(data.todos) &&
+      Number.isSafeInteger(data.lastId) &&
+      data.lastId >= 0
+    ) {
+      todos = data.todos;
+      lastId = data.lastId;
+      hasStoredLastId = true;
+    } else {
+      throw new Error('Dữ liệu todos.json không hợp lệ.');
+    }
   } catch {
     throw new Error('Dữ liệu todos.json không hợp lệ.');
   }
 
-  if (!Array.isArray(todos)) {
-    throw new Error('Dữ liệu todos.json không hợp lệ.');
-  }
-
   const ids = new Set();
+  let largestId = 0;
   for (const todo of todos) {
     if (
       todo === null ||
@@ -53,16 +67,23 @@ function readTodos() {
     }
 
     ids.add(todo.id);
+    largestId = Math.max(largestId, todo.id);
   }
 
-  return todos;
+  if (!hasStoredLastId) {
+    lastId = largestId;
+  } else if (lastId < largestId) {
+    throw new Error('Dữ liệu todos.json không hợp lệ.');
+  }
+
+  return { todos, lastId };
 }
 
-function writeTodos(todos) {
+function writeTodos(data) {
   const temporaryPath = `${dataPath}.${process.pid}.tmp`;
 
   try {
-    fs.writeFileSync(temporaryPath, `${JSON.stringify(todos, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(temporaryPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
     fs.renameSync(temporaryPath, dataPath);
   } catch (error) {
     try {
@@ -99,8 +120,8 @@ function run(args) {
       throw new Error('Hạn phải là ngày hợp lệ theo định dạng YYYY-MM-DD.');
     }
 
-    const todos = readTodos();
-    const id = todos.reduce((largest, todo) => Math.max(largest, todo.id), 0) + 1;
+    const data = readTodos();
+    const id = data.lastId + 1;
     if (!Number.isSafeInteger(id)) {
       throw new Error('Không thể cấp số mới cho việc.');
     }
@@ -110,8 +131,9 @@ function run(args) {
     if (due !== undefined) {
       todo.due = due;
     }
-    todos.push(todo);
-    writeTodos(todos);
+    data.lastId = id;
+    data.todos.push(todo);
+    writeTodos(data);
     console.log(`Đã thêm #${id}: ${title}`);
     return;
   }
@@ -121,7 +143,7 @@ function run(args) {
       throw new Error('Cách dùng: node todo.js list');
     }
 
-    const todos = readTodos();
+    const { todos } = readTodos();
     if (todos.length === 0) {
       console.log('Chưa có việc nào.');
       return;
@@ -145,14 +167,14 @@ function run(args) {
       throw new Error('Số việc không hợp lệ.');
     }
 
-    const todos = readTodos();
-    const todo = todos.find((item) => item.id === id);
+    const data = readTodos();
+    const todo = data.todos.find((item) => item.id === id);
     if (!todo) {
       throw new Error(`Không tìm thấy việc #${id}.`);
     }
 
     todo.done = true;
-    writeTodos(todos);
+    writeTodos(data);
     console.log(`Đã xong #${id}: ${todo.title}`);
     return;
   }
@@ -171,19 +193,41 @@ function run(args) {
       throw new Error('Số việc không hợp lệ.');
     }
 
-    const todos = readTodos();
-    const todo = todos.find((item) => item.id === id);
+    const data = readTodos();
+    const todo = data.todos.find((item) => item.id === id);
     if (!todo) {
       throw new Error(`Không tìm thấy việc #${id}.`);
     }
 
     todo.title = parameters[1];
-    writeTodos(todos);
+    writeTodos(data);
     console.log(`Đã đổi tên #${id}: ${todo.title}`);
     return;
   }
 
-  throw new Error('Lệnh không hợp lệ. Dùng: add, list, done, rename.');
+  if (command === 'delete') {
+    if (parameters.length !== 1 || !/^[1-9]\d*$/.test(parameters[0])) {
+      throw new Error('Cách dùng: node todo.js delete <số việc>');
+    }
+
+    const id = Number(parameters[0]);
+    if (!Number.isSafeInteger(id)) {
+      throw new Error('Số việc không hợp lệ.');
+    }
+
+    const data = readTodos();
+    const index = data.todos.findIndex((item) => item.id === id);
+    if (index === -1) {
+      throw new Error(`Không tìm thấy việc #${id}.`);
+    }
+
+    const [todo] = data.todos.splice(index, 1);
+    writeTodos(data);
+    console.log(`Đã xóa #${id}: ${todo.title}`);
+    return;
+  }
+
+  throw new Error('Lệnh không hợp lệ. Dùng: add, list, done, rename, delete.');
 }
 
 try {
