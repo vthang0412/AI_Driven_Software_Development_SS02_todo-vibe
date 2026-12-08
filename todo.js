@@ -3,6 +3,15 @@ const path = require('node:path');
 
 const dataPath = path.join(__dirname, 'todos.json');
 
+function isValidDueDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function readTodos() {
   let contents;
 
@@ -37,7 +46,8 @@ function readTodos() {
       ids.has(todo.id) ||
       typeof todo.title !== 'string' ||
       todo.title.trim().length === 0 ||
-      typeof todo.done !== 'boolean'
+      typeof todo.done !== 'boolean' ||
+      (todo.due !== undefined && !isValidDueDate(todo.due))
     ) {
       throw new Error('Dữ liệu todos.json không hợp lệ.');
     }
@@ -76,8 +86,17 @@ function run(args) {
   const [command, ...parameters] = args;
 
   if (command === 'add') {
-    if (parameters.length !== 1 || parameters[0].trim().length === 0) {
-      throw new Error('Cách dùng: node todo.js add "<tên việc không rỗng>"');
+    const hasDue = parameters.length === 3 && parameters[1] === '--due';
+    if (
+      (parameters.length !== 1 && !hasDue) ||
+      parameters[0].trim().length === 0
+    ) {
+      throw new Error('Cách dùng: node todo.js add "<tên việc>" [--due YYYY-MM-DD]');
+    }
+
+    const due = hasDue ? parameters[2] : undefined;
+    if (due !== undefined && !isValidDueDate(due)) {
+      throw new Error('Hạn phải là ngày hợp lệ theo định dạng YYYY-MM-DD.');
     }
 
     const todos = readTodos();
@@ -87,7 +106,11 @@ function run(args) {
     }
 
     const title = parameters[0];
-    todos.push({ id, title, done: false });
+    const todo = { id, title, done: false };
+    if (due !== undefined) {
+      todo.due = due;
+    }
+    todos.push(todo);
     writeTodos(todos);
     console.log(`Đã thêm #${id}: ${title}`);
     return;
@@ -106,7 +129,8 @@ function run(args) {
 
     todos.sort((first, second) => first.id - second.id);
     for (const todo of todos) {
-      console.log(`#${todo.id} [${todo.done ? 'x' : ' '}] ${todo.title}`);
+      const dueLabel = todo.due ? ` (hạn ${todo.due})` : '';
+      console.log(`#${todo.id} [${todo.done ? 'x' : ' '}] ${todo.title}${dueLabel}`);
     }
     return;
   }
